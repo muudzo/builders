@@ -14,8 +14,8 @@ export interface AuthUser {
 /** Inject the authenticated user (or a single field of it) into a controller handler. */
 export const CurrentUser = createParamDecorator(
   (data: keyof AuthUser | undefined, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest();
-    const user = request.user as AuthUser | undefined;
+    const request = ctx.switchToHttp().getRequest<{ user?: AuthUser }>();
+    const user = request.user;
     if (!user) return undefined;
     return data ? user[data] : user;
   },

@@ -54,7 +54,9 @@ function build(initial: FakePayment) {
     },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  const stageGate = { markPaidAwaitingInspection: jest.fn().mockResolvedValue(undefined) };
+  const stageGate = {
+    markPaidAwaitingInspection: jest.fn().mockResolvedValue(undefined),
+  };
   const paynow = { pollStatus: jest.fn() };
 
   const service = new PaymentsService(
@@ -68,20 +70,32 @@ function build(initial: FakePayment) {
 
 describe('PaymentsService.confirm (simulation-only accelerator)', () => {
   it('force-confirms a SIMULATED pending payment and advances the gate', async () => {
-    const { service, stageGate } = build(makePayment({ simulated: true, status: 'PENDING' }));
+    const { service, stageGate } = build(
+      makePayment({ simulated: true, status: 'PENDING' }),
+    );
     const result = await service.confirm('pay_1', 'owner_1', 'APPLICANT');
     expect(result.status).toBe('PAID');
-    expect(stageGate.markPaidAwaitingInspection).toHaveBeenCalledWith('stage_1', 'owner_1', 'APPLICANT');
+    expect(stageGate.markPaidAwaitingInspection).toHaveBeenCalledWith(
+      'stage_1',
+      'owner_1',
+      'APPLICANT',
+    );
   });
 
   it('REFUSES to force-confirm a LIVE (non-simulated) payment', async () => {
-    const { service, stageGate } = build(makePayment({ simulated: false, status: 'PENDING' }));
-    await expect(service.confirm('pay_1', 'owner_1', 'APPLICANT')).rejects.toThrow(BadRequestException);
+    const { service, stageGate } = build(
+      makePayment({ simulated: false, status: 'PENDING' }),
+    );
+    await expect(
+      service.confirm('pay_1', 'owner_1', 'APPLICANT'),
+    ).rejects.toThrow(BadRequestException);
     expect(stageGate.markPaidAwaitingInspection).not.toHaveBeenCalled();
   });
 
   it('is idempotent when the payment is already PAID', async () => {
-    const { service, stageGate } = build(makePayment({ simulated: true, status: 'PAID', paidAt: new Date() }));
+    const { service, stageGate } = build(
+      makePayment({ simulated: true, status: 'PAID', paidAt: new Date() }),
+    );
     const result = await service.confirm('pay_1', 'owner_1', 'APPLICANT');
     expect(result.status).toBe('PAID');
     expect(stageGate.markPaidAwaitingInspection).not.toHaveBeenCalled();
@@ -90,13 +104,17 @@ describe('PaymentsService.confirm (simulation-only accelerator)', () => {
   it('throws NotFound for an unknown payment', async () => {
     const { service, prisma } = build(makePayment());
     prisma.payment.findUnique.mockResolvedValueOnce(null);
-    await expect(service.confirm('nope', 'owner_1', 'APPLICANT')).rejects.toThrow(NotFoundException);
+    await expect(
+      service.confirm('nope', 'owner_1', 'APPLICANT'),
+    ).rejects.toThrow(NotFoundException);
   });
 });
 
 describe('PaymentsService.getStatus (live polling)', () => {
   it('does NOT poll Paynow for a simulated pending payment', async () => {
-    const { service, paynow } = build(makePayment({ simulated: true, status: 'PENDING', pollUrl: '/x' }));
+    const { service, paynow } = build(
+      makePayment({ simulated: true, status: 'PENDING', pollUrl: '/x' }),
+    );
     const result = await service.getStatus('pay_1');
     expect(paynow.pollStatus).not.toHaveBeenCalled();
     expect(result.status).toBe('PENDING');
@@ -104,7 +122,11 @@ describe('PaymentsService.getStatus (live polling)', () => {
 
   it('polls Paynow for a LIVE pending payment and settles it when paid', async () => {
     const { service, paynow, stageGate } = build(
-      makePayment({ simulated: false, status: 'PENDING', pollUrl: 'https://paynow/poll' }),
+      makePayment({
+        simulated: false,
+        status: 'PENDING',
+        pollUrl: 'https://paynow/poll',
+      }),
     );
     paynow.pollStatus.mockResolvedValueOnce({ paid: true, status: 'paid' });
     const result = await service.getStatus('pay_1');

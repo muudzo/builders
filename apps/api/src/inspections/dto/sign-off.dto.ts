@@ -1,4 +1,13 @@
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { INSPECTION_RESULTS, type InspectionResult } from '../../common/domain';
 
 /** Cap photo evidence payload (data-URL demo stand-in). Body parser limit is raised to match. */

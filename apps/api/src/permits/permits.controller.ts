@@ -1,6 +1,9 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { Roles } from '../common/security/roles.decorator';
-import { CurrentUser, type AuthUser } from '../common/security/current-user.decorator';
+import {
+  CurrentUser,
+  type AuthUser,
+} from '../common/security/current-user.decorator';
 import { PermitsService } from './permits.service';
 import { CreatePermitDto } from './dto/create-permit.dto';
 import type { PermitDto } from './permits.types';
@@ -18,13 +21,19 @@ export class PermitsController {
 
   @Roles('APPLICANT', 'COUNCIL', 'MINISTRY')
   @Get(':ref')
-  findOne(@Param('ref') ref: string, @CurrentUser() user: AuthUser): Promise<PermitDto> {
+  findOne(
+    @Param('ref') ref: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PermitDto> {
     return this.permits.findByRef(ref, user.sub, user.role);
   }
 
   @Roles('COUNCIL', 'APPLICANT')
   @Post()
-  create(@Body() dto: CreatePermitDto, @CurrentUser() user: AuthUser): Promise<PermitDto> {
+  create(
+    @Body() dto: CreatePermitDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PermitDto> {
     return this.permits.create(dto, user.sub, user.role);
   }
 }

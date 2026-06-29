@@ -32,14 +32,23 @@ declare module 'paynow' {
   }
 
   export class Paynow {
-    constructor(integrationId: string, integrationKey: string, resultUrl?: string, returnUrl?: string);
+    constructor(
+      integrationId: string,
+      integrationKey: string,
+      resultUrl?: string,
+      returnUrl?: string,
+    );
     resultUrl: string;
     returnUrl: string;
     createPayment(reference: string, authEmail?: string): Payment;
     /** Web/card payment — response carries `redirectUrl`. */
     send(payment: Payment): Promise<PaynowInitResponse>;
     /** Mobile money — method is 'ecocash' | 'onemoney'; response carries `instructions`. */
-    sendMobile(payment: Payment, phone: string, method: string): Promise<PaynowInitResponse>;
+    sendMobile(
+      payment: Payment,
+      phone: string,
+      method: string,
+    ): Promise<PaynowInitResponse>;
     /** Poll a transaction's pollUrl for its current status. */
     pollTransaction(pollUrl: string): Promise<PaynowStatusResponse>;
   }

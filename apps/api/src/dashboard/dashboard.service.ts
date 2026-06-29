@@ -21,7 +21,9 @@ function startOfToday(): Date {
 function parseMetadata(raw: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(raw);
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
@@ -53,10 +55,16 @@ export class DashboardService {
         where: { status: 'PAID' },
         _sum: { amountCents: true },
       }),
-      this.prisma.permit.count({ where: { status: { in: ['APPROVED', 'IN_PROGRESS'] } } }),
+      this.prisma.permit.count({
+        where: { status: { in: ['APPROVED', 'IN_PROGRESS'] } },
+      }),
       this.prisma.permit.count({ where: { status: 'COMPLETED' } }),
-      this.prisma.inspection.count({ where: { signedAt: { gte: todayStart } } }),
-      this.prisma.stage.count({ where: { status: { in: [...QUEUE_STATUSES] } } }),
+      this.prisma.inspection.count({
+        where: { signedAt: { gte: todayStart } },
+      }),
+      this.prisma.stage.count({
+        where: { status: { in: [...QUEUE_STATUSES] } },
+      }),
       this.prisma.stage.groupBy({ by: ['key'], _count: { _all: true } }),
       this.prisma.payment.groupBy({
         by: ['method'],
@@ -72,17 +80,21 @@ export class DashboardService {
 
     const inspectorLoad = await this.inspectorLoad();
 
-    const stageBreakdown: StageBreakdownDto[] = STAGE_DEFINITIONS.map((def) => ({
-      key: def.key,
-      label: def.label,
-      count: stageCounts.find((row) => row.key === def.key)?._count._all ?? 0,
-    }));
+    const stageBreakdown: StageBreakdownDto[] = STAGE_DEFINITIONS.map(
+      (def) => ({
+        key: def.key,
+        label: def.label,
+        count: stageCounts.find((row) => row.key === def.key)?._count._all ?? 0,
+      }),
+    );
 
-    const paymentsByMethod: PaymentsByMethodDto[] = paymentsByMethodRaw.map((row) => ({
-      method: row.method,
-      count: row._count._all,
-      amountCents: row._sum.amountCents ?? 0,
-    }));
+    const paymentsByMethod: PaymentsByMethodDto[] = paymentsByMethodRaw.map(
+      (row) => ({
+        method: row.method,
+        count: row._count._all,
+        amountCents: row._sum.amountCents ?? 0,
+      }),
+    );
 
     const recentActivity: AuditDto[] = recentAuditRows.map((row) => ({
       id: row.id,
@@ -162,7 +174,9 @@ export class DashboardService {
     });
 
     return grouped.map((row) => ({
-      inspectorName: inspectors.find((i) => i.id === row.inspectorId)?.name ?? 'Unknown inspector',
+      inspectorName:
+        inspectors.find((i) => i.id === row.inspectorId)?.name ??
+        'Unknown inspector',
       jobs: row._count._all,
     }));
   }

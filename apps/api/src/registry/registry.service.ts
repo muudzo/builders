@@ -12,7 +12,9 @@ export class RegistryService {
   constructor(private readonly prisma: PrismaService) {}
 
   async verify(regNumber: string): Promise<RegistryVerifyDto> {
-    const row = await this.prisma.builderRegistry.findUnique({ where: { regNumber } });
+    const row = await this.prisma.builderRegistry.findUnique({
+      where: { regNumber },
+    });
     if (!row) {
       return { regNumber, found: false, status: 'UNREGISTERED' };
     }
@@ -28,7 +30,9 @@ export class RegistryService {
   }
 
   async list(): Promise<RegistryRowDto[]> {
-    const rows = await this.prisma.builderRegistry.findMany({ orderBy: { name: 'asc' } });
+    const rows = await this.prisma.builderRegistry.findMany({
+      orderBy: { name: 'asc' },
+    });
     return rows.map((row) => ({
       id: row.id,
       regNumber: row.regNumber,

@@ -25,7 +25,9 @@ export class CreatePermitDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(32)
-  @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'ownerPhone must be a valid phone number' })
+  @Matches(/^\+?[0-9 ()-]{7,20}$/, {
+    message: 'ownerPhone must be a valid phone number',
+  })
   ownerPhone!: string;
 
   @IsString()

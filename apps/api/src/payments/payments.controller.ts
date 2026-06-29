@@ -1,7 +1,17 @@
-import { Body, Controller, Get, Param, Post, ValidationPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Public } from '../common/security/public.decorator';
 import { Roles } from '../common/security/roles.decorator';
-import { CurrentUser, type AuthUser } from '../common/security/current-user.decorator';
+import {
+  CurrentUser,
+  type AuthUser,
+} from '../common/security/current-user.decorator';
 import { PaymentsService } from './payments.service';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
 import { PaynowCallbackDto } from './dto/paynow-callback.dto';
@@ -27,7 +37,10 @@ export class PaymentsController {
 
   @Roles('APPLICANT', 'COUNCIL')
   @Post(':id/confirm')
-  confirm(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<PaymentStatusDto> {
+  confirm(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PaymentStatusDto> {
     return this.payments.confirm(id, user.sub, user.role);
   }
 
@@ -38,7 +51,13 @@ export class PaymentsController {
   @Public()
   @Post('paynow/callback')
   callback(
-    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: false, transform: true }))
+    @Body(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: false,
+        transform: true,
+      }),
+    )
     dto: PaynowCallbackDto,
   ): Promise<{ ok: true }> {
     return this.payments.handlePaynowCallback(dto);

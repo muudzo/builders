@@ -27,16 +27,32 @@ export const STAGE_STATUSES = [
 ] as const;
 export type StageStatus = (typeof STAGE_STATUSES)[number];
 
-export const PERMIT_STATUSES = ['DRAFT', 'APPROVED', 'IN_PROGRESS', 'COMPLETED'] as const;
+export const PERMIT_STATUSES = [
+  'DRAFT',
+  'APPROVED',
+  'IN_PROGRESS',
+  'COMPLETED',
+] as const;
 export type PermitStatus = (typeof PERMIT_STATUSES)[number];
 
 export const PAYMENT_METHODS = ['ECOCASH', 'ONEMONEY', 'CARD'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export const PAYMENT_STATUSES = ['CREATED', 'PENDING', 'PAID', 'FAILED', 'CANCELLED'] as const;
+export const PAYMENT_STATUSES = [
+  'CREATED',
+  'PENDING',
+  'PAID',
+  'FAILED',
+  'CANCELLED',
+] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-export const BUILDER_STATUSES = ['VALID', 'EXPIRED', 'SUSPENDED', 'UNREGISTERED'] as const;
+export const BUILDER_STATUSES = [
+  'VALID',
+  'EXPIRED',
+  'SUSPENDED',
+  'UNREGISTERED',
+] as const;
 export type BuilderStatus = (typeof BUILDER_STATUSES)[number];
 
 export const INSPECTION_RESULTS = ['PASS', 'FAIL'] as const;
@@ -56,11 +72,41 @@ export interface StageDefinition {
 }
 
 export const STAGE_DEFINITIONS: readonly StageDefinition[] = [
-  { key: 'FOUNDATION', label: 'Foundation', order: 0, amountCents: 5000, inspects: 'Footing / excavation before concrete pour' },
-  { key: 'DPC', label: 'DPC / Slab', order: 1, amountCents: 4000, inspects: 'Damp-proof course at slab level' },
-  { key: 'DRAINAGE', label: 'Drainage', order: 2, amountCents: 3000, inspects: 'Drainage installation and falls' },
-  { key: 'SUPERSTRUCTURE', label: 'Superstructure', order: 3, amountCents: 6000, inspects: 'Walls and structure to wall-plate' },
-  { key: 'FINAL', label: 'Final / Occupation', order: 4, amountCents: 8000, inspects: 'Final inspection for Certificate of Occupation' },
+  {
+    key: 'FOUNDATION',
+    label: 'Foundation',
+    order: 0,
+    amountCents: 5000,
+    inspects: 'Footing / excavation before concrete pour',
+  },
+  {
+    key: 'DPC',
+    label: 'DPC / Slab',
+    order: 1,
+    amountCents: 4000,
+    inspects: 'Damp-proof course at slab level',
+  },
+  {
+    key: 'DRAINAGE',
+    label: 'Drainage',
+    order: 2,
+    amountCents: 3000,
+    inspects: 'Drainage installation and falls',
+  },
+  {
+    key: 'SUPERSTRUCTURE',
+    label: 'Superstructure',
+    order: 3,
+    amountCents: 6000,
+    inspects: 'Walls and structure to wall-plate',
+  },
+  {
+    key: 'FINAL',
+    label: 'Final / Occupation',
+    order: 4,
+    amountCents: 8000,
+    inspects: 'Final inspection for Certificate of Occupation',
+  },
 ] as const;
 
 export function stageDefByKey(key: string): StageDefinition | undefined {

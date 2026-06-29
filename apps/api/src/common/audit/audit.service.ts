@@ -36,7 +36,10 @@ export class AuditService {
       });
     } catch (err) {
       // Audit must never break the business operation; surface loudly instead.
-      this.logger.error(`Failed to write audit entry ${entry.action}`, err as Error);
+      this.logger.error(
+        `Failed to write audit entry ${entry.action}`,
+        err as Error,
+      );
     }
   }
 }

@@ -6,6 +6,10 @@ export class HealthController {
   @Public()
   @Get()
   check(): { status: string; service: string; time: string } {
-    return { status: 'ok', service: 'vaka-api', time: new Date().toISOString() };
+    return {
+      status: 'ok',
+      service: 'vaka-api',
+      time: new Date().toISOString(),
+    };
   }
 }

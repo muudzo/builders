@@ -1,7 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
 import { Roles } from '../common/security/roles.decorator';
 import { DashboardService } from './dashboard.service';
-import type { DashboardOverviewDto, ReconciliationRowDto } from './dashboard.types';
+import type {
+  DashboardOverviewDto,
+  ReconciliationRowDto,
+} from './dashboard.types';
 
 @Controller('dashboard')
 export class DashboardController {

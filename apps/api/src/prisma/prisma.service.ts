@@ -6,7 +6,10 @@ import { PrismaClient } from '@prisma/client';
  * Inject this everywhere data access is needed — never instantiate PrismaClient directly.
  */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   async onModuleInit(): Promise<void> {
     await this.$connect();
   }

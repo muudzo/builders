@@ -54,10 +54,14 @@ export class PaynowService {
       const returnUrl = this.config.get<string>('PAYNOW_RETURN_URL');
       if (resultUrl) this.client.resultUrl = resultUrl;
       if (returnUrl) this.client.returnUrl = returnUrl;
-      this.logger.log(`Paynow live mode enabled (integration ${integrationId}).`);
+      this.logger.log(
+        `Paynow live mode enabled (integration ${integrationId}).`,
+      );
     } else {
       this.client = null;
-      this.logger.log('Paynow running in SIMULATION mode (no integration credentials set).');
+      this.logger.log(
+        'Paynow running in SIMULATION mode (no integration credentials set).',
+      );
     }
   }
 
@@ -71,18 +75,31 @@ export class PaynowService {
     }
 
     try {
-      const payment = this.client.createPayment(input.reference, input.authEmail ?? 'payments@vaka.app');
-      payment.add(`Vaka inspection fee (${input.reference})`, input.amountCents / 100);
+      const payment = this.client.createPayment(
+        input.reference,
+        input.authEmail ?? 'payments@vaka.app',
+      );
+      payment.add(
+        `Vaka inspection fee (${input.reference})`,
+        input.amountCents / 100,
+      );
 
       const isMobileMoney =
-        (input.method === 'ECOCASH' || input.method === 'ONEMONEY') && Boolean(input.payerPhone);
+        (input.method === 'ECOCASH' || input.method === 'ONEMONEY') &&
+        Boolean(input.payerPhone);
 
       const response = isMobileMoney
-        ? await this.client.sendMobile(payment, input.payerPhone as string, PAYNOW_METHOD[input.method])
+        ? await this.client.sendMobile(
+            payment,
+            input.payerPhone as string,
+            PAYNOW_METHOD[input.method],
+          )
         : await this.client.send(payment);
 
       if (!response.success) {
-        this.logger.warn(`Paynow initiate failed for ${input.reference}: ${response.error ?? 'unknown error'}`);
+        this.logger.warn(
+          `Paynow initiate failed for ${input.reference}: ${response.error ?? 'unknown error'}`,
+        );
         return this.simulateInitiate(input);
       }
 
@@ -97,7 +114,10 @@ export class PaynowService {
             : 'Approve the prompt on your phone to complete payment.'),
       };
     } catch (err) {
-      this.logger.error('Paynow SDK call threw; falling back to simulation', err as Error);
+      this.logger.error(
+        'Paynow SDK call threw; falling back to simulation',
+        err as Error,
+      );
       return this.simulateInitiate(input);
     }
   }
@@ -110,9 +130,15 @@ export class PaynowService {
     try {
       const status = await this.client.pollTransaction(pollUrl);
       const paid = typeof status.paid === 'function' ? status.paid() : false;
-      return { paid, status: (status.status ?? (paid ? 'paid' : 'unknown')).toLowerCase() };
+      return {
+        paid,
+        status: (status.status ?? (paid ? 'paid' : 'unknown')).toLowerCase(),
+      };
     } catch (err) {
-      this.logger.error(`Paynow pollTransaction threw for ${pollUrl}`, err as Error);
+      this.logger.error(
+        `Paynow pollTransaction threw for ${pollUrl}`,
+        err as Error,
+      );
       return { paid: false, status: 'error' };
     }
   }

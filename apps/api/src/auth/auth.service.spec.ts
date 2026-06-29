@@ -20,8 +20,11 @@ function build(seed: FakeUser[] = []) {
   const store = [...seed];
   const prisma = {
     user: {
-      findUnique: jest.fn(async ({ where }: { where: { email?: string; id?: string } }) =>
-        store.find((u) => (where.email ? u.email === where.email : u.id === where.id)) ?? null,
+      findUnique: jest.fn(
+        async ({ where }: { where: { email?: string; id?: string } }) =>
+          store.find((u) =>
+            where.email ? u.email === where.email : u.id === where.id,
+          ) ?? null,
       ),
       create: jest.fn(async ({ data }: { data: Omit<FakeUser, 'id'> }) => {
         const user = { id: `u_${store.length + 1}`, ...data };
@@ -52,7 +55,11 @@ function build(seed: FakeUser[] = []) {
 describe('AuthService.register', () => {
   it('creates an APPLICANT (normalized email) and returns tokens', async () => {
     const { service, store } = build();
-    const out = await service.register({ name: '  Tariro  ', email: 'Tariro@Example.com', password: 'supersecret8' });
+    const out = await service.register({
+      name: '  Tariro  ',
+      email: 'Tariro@Example.com',
+      password: 'supersecret8',
+    });
     expect(out.user.role).toBe('APPLICANT');
     expect(out.accessToken).toBeDefined();
     expect(out.refreshToken).toBeDefined();
@@ -62,24 +69,48 @@ describe('AuthService.register', () => {
 
   it('rejects a duplicate email with 409 Conflict', async () => {
     const { service } = build([
-      { id: 'u1', email: 'dup@x.com', name: 'X', role: 'APPLICANT', passwordHash: 'h', phone: null, councilId: null, inspectorId: null },
+      {
+        id: 'u1',
+        email: 'dup@x.com',
+        name: 'X',
+        role: 'APPLICANT',
+        passwordHash: 'h',
+        phone: null,
+        councilId: null,
+        inspectorId: null,
+      },
     ]);
-    await expect(service.register({ name: 'Y', email: 'DUP@x.com', password: 'supersecret8' })).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(
+      service.register({
+        name: 'Y',
+        email: 'DUP@x.com',
+        password: 'supersecret8',
+      }),
+    ).rejects.toThrow(ConflictException);
   });
 });
 
 describe('AuthService.login', () => {
   it('rejects an unknown email', async () => {
     const { service } = build();
-    await expect(service.login('nobody@x.com', 'whatever')).rejects.toThrow(UnauthorizedException);
+    await expect(service.login('nobody@x.com', 'whatever')).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
   it('accepts correct credentials (case-insensitive email)', async () => {
     const hash = await AuthService.hash('password123');
     const { service } = build([
-      { id: 'u1', email: 'a@x.com', name: 'A', role: 'APPLICANT', passwordHash: hash, phone: null, councilId: null, inspectorId: null },
+      {
+        id: 'u1',
+        email: 'a@x.com',
+        name: 'A',
+        role: 'APPLICANT',
+        passwordHash: hash,
+        phone: null,
+        councilId: null,
+        inspectorId: null,
+      },
     ]);
     const out = await service.login('A@X.com', 'password123');
     expect(out.user.email).toBe('a@x.com');
@@ -89,8 +120,19 @@ describe('AuthService.login', () => {
   it('rejects a wrong password', async () => {
     const hash = await AuthService.hash('password123');
     const { service } = build([
-      { id: 'u1', email: 'a@x.com', name: 'A', role: 'APPLICANT', passwordHash: hash, phone: null, councilId: null, inspectorId: null },
+      {
+        id: 'u1',
+        email: 'a@x.com',
+        name: 'A',
+        role: 'APPLICANT',
+        passwordHash: hash,
+        phone: null,
+        councilId: null,
+        inspectorId: null,
+      },
     ]);
-    await expect(service.login('a@x.com', 'wrong-password')).rejects.toThrow(UnauthorizedException);
+    await expect(service.login('a@x.com', 'wrong-password')).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 });

@@ -1,4 +1,9 @@
-import type { InspectionResult, PaymentMethod, PaymentStatus, StageStatus } from '../common/domain';
+import type {
+  InspectionResult,
+  PaymentMethod,
+  PaymentStatus,
+  StageStatus,
+} from '../common/domain';
 
 /** Stage payment summary embedded in StageDto. */
 export interface StagePaymentDto {

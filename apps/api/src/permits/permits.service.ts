@@ -1,10 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
 import { RegistryService } from '../registry/registry.service';
 import { STAGE_DEFINITIONS } from '../common/domain';
 import type { Role } from '../common/domain';
-import { PERMIT_INCLUDE, toPermitDto, type PermitWithRelations } from './permits.mapper';
+import { PERMIT_INCLUDE, toPermitDto } from './permits.mapper';
 import type { PermitDto } from './permits.types';
 import type { CreatePermitDto } from './dto/create-permit.dto';
 
@@ -26,29 +30,44 @@ export class PermitsService {
       include: PERMIT_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    return permits.map((permit) => toPermitDto(permit as PermitWithRelations));
+    return permits.map((permit) => toPermitDto(permit));
   }
 
-  async findByRef(ref: string, actorId: string, actorRole: Role): Promise<PermitDto> {
+  async findByRef(
+    ref: string,
+    actorId: string,
+    actorRole: Role,
+  ): Promise<PermitDto> {
     const permit = await this.prisma.permit.findUnique({
       where: { ref },
       include: PERMIT_INCLUDE,
     });
     // Return 404 (not 403) for someone else's permit so we never confirm its existence.
-    if (!permit || (actorRole === 'APPLICANT' && permit.ownerUserId !== actorId)) {
+    if (
+      !permit ||
+      (actorRole === 'APPLICANT' && permit.ownerUserId !== actorId)
+    ) {
       throw new NotFoundException(`Permit ${ref} not found`);
     }
-    return toPermitDto(permit as PermitWithRelations);
+    return toPermitDto(permit);
   }
 
-  async create(dto: CreatePermitDto, actorId: string, actorRole: Role): Promise<PermitDto> {
+  async create(
+    dto: CreatePermitDto,
+    actorId: string,
+    actorRole: Role,
+  ): Promise<PermitDto> {
     const council = await this.prisma.council.findFirst();
     if (!council) {
-      throw new BadRequestException('No council configured; cannot approve a permit');
+      throw new BadRequestException(
+        'No council configured; cannot approve a permit',
+      );
     }
 
     const verification = await this.registry.verify(dto.builderRegNumber);
-    const builderName = verification.found ? (verification.name ?? 'Unknown builder') : 'Unregistered builder';
+    const builderName = verification.found
+      ? (verification.name ?? 'Unknown builder')
+      : 'Unregistered builder';
 
     const ref = await this.generateRef();
 
@@ -85,10 +104,14 @@ export class PermitsService {
       action: 'PERMIT_APPROVED',
       entity: 'Permit',
       entityId: permit.id,
-      metadata: { permitRef: permit.ref, suburb: permit.suburb, builderRegNumber: dto.builderRegNumber },
+      metadata: {
+        permitRef: permit.ref,
+        suburb: permit.suburb,
+        builderRegNumber: dto.builderRegNumber,
+      },
     });
 
-    return toPermitDto(permit as PermitWithRelations);
+    return toPermitDto(permit);
   }
 
   /** BCC-<year>-<5-digit sequence>, unique by retry-on-collision (sequence is best-effort, not transactional). */
@@ -98,7 +121,9 @@ export class PermitsService {
     const sequence = (count + 1).toString().padStart(5, '0');
     const candidate = `${REF_PREFIX}-${year}-${sequence}`;
 
-    const clash = await this.prisma.permit.findUnique({ where: { ref: candidate } });
+    const clash = await this.prisma.permit.findUnique({
+      where: { ref: candidate },
+    });
     if (!clash) return candidate;
     return `${REF_PREFIX}-${year}-${Date.now().toString().slice(-5)}`;
   }

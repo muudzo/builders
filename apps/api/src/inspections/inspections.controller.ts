@@ -1,6 +1,16 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { Roles } from '../common/security/roles.decorator';
-import { CurrentUser, type AuthUser } from '../common/security/current-user.decorator';
+import {
+  CurrentUser,
+  type AuthUser,
+} from '../common/security/current-user.decorator';
 import { InspectionsService } from './inspections.service';
 import { BookInspectionDto } from './dto/book-inspection.dto';
 import { SignOffDto } from './dto/sign-off.dto';
@@ -22,13 +32,19 @@ export class InspectionsController {
 
   @Roles('APPLICANT', 'COUNCIL')
   @Post('book')
-  book(@Body() dto: BookInspectionDto, @CurrentUser() user: AuthUser): Promise<StageDto> {
+  book(
+    @Body() dto: BookInspectionDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StageDto> {
     return this.inspections.book(dto, user.sub, user.role);
   }
 
   @Roles('INSPECTOR')
   @Post('sign-off')
-  signOff(@Body() dto: SignOffDto, @CurrentUser() user: AuthUser): Promise<SignOffResultDto> {
+  signOff(
+    @Body() dto: SignOffDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SignOffResultDto> {
     if (!user.inspectorId) {
       throw new ForbiddenException('User is not linked to an inspector record');
     }
@@ -37,7 +53,10 @@ export class InspectionsController {
 
   @Roles('APPLICANT', 'COUNCIL')
   @Post(':stageId/re-request')
-  reRequest(@Param('stageId') stageId: string, @CurrentUser() user: AuthUser): Promise<StageDto> {
+  reRequest(
+    @Param('stageId') stageId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StageDto> {
     return this.inspections.reRequest(stageId, user.sub, user.role);
   }
 }

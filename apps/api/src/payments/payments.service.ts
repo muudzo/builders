@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
 import { StageGateService } from '../permits/stage-gate.service';
@@ -21,7 +26,11 @@ export class PaymentsService {
     private readonly paynow: PaynowService,
   ) {}
 
-  async initiate(dto: InitiatePaymentDto, actorId: string, actorRole: Role): Promise<InitiatePaymentResult> {
+  async initiate(
+    dto: InitiatePaymentDto,
+    actorId: string,
+    actorRole: Role,
+  ): Promise<InitiatePaymentResult> {
     const stage = await this.stageGate.getStageOrThrow(dto.stageId);
     await this.stageGate.assertActorMayAct(stage, actorId, actorRole);
     this.stageGate.assertStatus(stage, ['AWAITING_PAYMENT']);
@@ -56,7 +65,12 @@ export class PaymentsService {
       action: 'PAYMENT_INITIATED',
       entity: 'Payment',
       entityId: payment.id,
-      metadata: { stageId: stage.id, permitId: stage.permitId, method: dto.method, amountCents: stage.amountCents },
+      metadata: {
+        stageId: stage.id,
+        permitId: stage.permitId,
+        method: dto.method,
+        amountCents: stage.amountCents,
+      },
     });
 
     if (paynowResult.simulated) {
@@ -75,7 +89,9 @@ export class PaymentsService {
   }
 
   async getStatus(paymentId: string): Promise<PaymentStatusDto> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
     if (!payment) throw new NotFoundException(`Payment ${paymentId} not found`);
 
     // Real Paynow payments: poll Paynow for the authoritative status while still pending.
@@ -98,8 +114,14 @@ export class PaymentsService {
   }
 
   /** Demo accelerator: force a simulated PENDING payment to PAID immediately. */
-  async confirm(paymentId: string, actorId: string, actorRole: Role): Promise<PaymentStatusDto> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+  async confirm(
+    paymentId: string,
+    actorId: string,
+    actorRole: Role,
+  ): Promise<PaymentStatusDto> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
     if (!payment) throw new NotFoundException(`Payment ${paymentId} not found`);
 
     if (payment.status === 'PAID') {
@@ -113,7 +135,9 @@ export class PaymentsService {
       );
     }
     if (payment.status !== 'PENDING') {
-      throw new BadRequestException(`Payment ${paymentId} is '${payment.status}'; cannot confirm`);
+      throw new BadRequestException(
+        `Payment ${paymentId} is '${payment.status}'; cannot confirm`,
+      );
     }
 
     const paid = await this.markPaid(payment.id, actorId, actorRole);
@@ -122,9 +146,13 @@ export class PaymentsService {
 
   /** Reconcile a real Paynow result-URL callback. No-op-safe in simulation mode (route is @Public). */
   async handlePaynowCallback(dto: PaynowCallbackDto): Promise<{ ok: true }> {
-    const payment = await this.prisma.payment.findUnique({ where: { reference: dto.reference } });
+    const payment = await this.prisma.payment.findUnique({
+      where: { reference: dto.reference },
+    });
     if (!payment) {
-      this.logger.warn(`Paynow callback for unknown reference: ${dto.reference}`);
+      this.logger.warn(
+        `Paynow callback for unknown reference: ${dto.reference}`,
+      );
       return { ok: true };
     }
     if (payment.status !== 'PENDING') {
@@ -151,7 +179,14 @@ export class PaymentsService {
   private async markFailed(
     paymentId: string,
     reason: string,
-  ): Promise<{ id: string; status: string; method: string; amountCents: number; reference: string; paidAt: Date | null }> {
+  ): Promise<{
+    id: string;
+    status: string;
+    method: string;
+    amountCents: number;
+    reference: string;
+    paidAt: Date | null;
+  }> {
     const payment = await this.prisma.payment.update({
       where: { id: paymentId },
       data: { status: reason === 'cancelled' ? 'CANCELLED' : 'FAILED' },
@@ -167,10 +202,17 @@ export class PaymentsService {
     return payment;
   }
 
-  private scheduleSimulatedAutoPay(paymentId: string, actorId: string, actorRole: Role): void {
+  private scheduleSimulatedAutoPay(
+    paymentId: string,
+    actorId: string,
+    actorRole: Role,
+  ): void {
     setTimeout(() => {
       this.markPaid(paymentId, actorId, actorRole).catch((err: unknown) => {
-        this.logger.error(`Simulated auto-pay failed for payment ${paymentId}`, err as Error);
+        this.logger.error(
+          `Simulated auto-pay failed for payment ${paymentId}`,
+          err as Error,
+        );
       });
     }, SIMULATED_AUTO_PAY_DELAY_MS);
   }
@@ -180,9 +222,20 @@ export class PaymentsService {
     paymentId: string,
     actorId: string | null,
     actorRole: Role | 'SYSTEM',
-  ): Promise<{ id: string; status: string; method: string; amountCents: number; reference: string; paidAt: Date | null; stageId: string }> {
-    const existing = await this.prisma.payment.findUnique({ where: { id: paymentId } });
-    if (!existing) throw new NotFoundException(`Payment ${paymentId} not found`);
+  ): Promise<{
+    id: string;
+    status: string;
+    method: string;
+    amountCents: number;
+    reference: string;
+    paidAt: Date | null;
+    stageId: string;
+  }> {
+    const existing = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (!existing)
+      throw new NotFoundException(`Payment ${paymentId} not found`);
     if (existing.status === 'PAID') return existing;
 
     const paidAt = new Date();
@@ -197,10 +250,18 @@ export class PaymentsService {
       action: 'PAYMENT_PAID',
       entity: 'Payment',
       entityId: payment.id,
-      metadata: { stageId: payment.stageId, permitId: payment.permitId, amountCents: payment.amountCents },
+      metadata: {
+        stageId: payment.stageId,
+        permitId: payment.permitId,
+        amountCents: payment.amountCents,
+      },
     });
 
-    await this.stageGate.markPaidAwaitingInspection(payment.stageId, actorId, actorRole);
+    await this.stageGate.markPaidAwaitingInspection(
+      payment.stageId,
+      actorId,
+      actorRole,
+    );
 
     return payment;
   }

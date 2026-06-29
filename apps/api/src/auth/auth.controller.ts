@@ -9,7 +9,10 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { Public } from '../common/security/public.decorator';
-import { CurrentUser, type AuthUser } from '../common/security/current-user.decorator';
+import {
+  CurrentUser,
+  type AuthUser,
+} from '../common/security/current-user.decorator';
 
 const REFRESH_COOKIE = 'vaka_refresh';
 
@@ -39,7 +42,10 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ accessToken: string; user: AuthUser }> {
-    const { accessToken, refreshToken, user } = await this.auth.login(dto.email, dto.password);
+    const { accessToken, refreshToken, user } = await this.auth.login(
+      dto.email,
+      dto.password,
+    );
     this.setRefreshCookie(res, refreshToken);
     return { accessToken, user };
   }
@@ -50,7 +56,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ accessToken: string; user: AuthUser }> {
-    const token = req.cookies?.[REFRESH_COOKIE];
+    const cookies = req.cookies as Record<string, string> | undefined;
+    const token = cookies?.[REFRESH_COOKIE];
     const { accessToken, refreshToken, user } = await this.auth.refresh(token);
     this.setRefreshCookie(res, refreshToken);
     return { accessToken, user };

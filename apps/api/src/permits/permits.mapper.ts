@@ -7,7 +7,12 @@ import type {
   Permit,
   Stage,
 } from '@prisma/client';
-import type { InspectionResult, PaymentMethod, PaymentStatus, StageStatus } from '../common/domain';
+import type {
+  InspectionResult,
+  PaymentMethod,
+  PaymentStatus,
+  StageStatus,
+} from '../common/domain';
 import type { PermitDto, StageDto } from './permits.types';
 
 /** A Stage row with its related payments + inspection (+ inspector for the name) loaded. */
@@ -28,7 +33,9 @@ function latestPaymentFor(payments: Payment[]): Payment | undefined {
   if (payments.length === 0) return undefined;
   const paid = payments.find((p) => p.status === 'PAID');
   if (paid) return paid;
-  return [...payments].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  return [...payments].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  )[0];
 }
 
 export function toStageDto(stage: StageWithRelations): StageDto {

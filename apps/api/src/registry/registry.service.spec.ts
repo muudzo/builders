@@ -13,8 +13,9 @@ interface FakeBuilder {
 function build(rows: FakeBuilder[] = []) {
   const prisma = {
     builderRegistry: {
-      findUnique: jest.fn(async ({ where }: { where: { regNumber: string } }) =>
-        rows.find((r) => r.regNumber === where.regNumber) ?? null,
+      findUnique: jest.fn(
+        async ({ where }: { where: { regNumber: string } }) =>
+          rows.find((r) => r.regNumber === where.regNumber) ?? null,
       ),
       findMany: jest.fn(async () => rows),
     },
@@ -25,7 +26,14 @@ function build(rows: FakeBuilder[] = []) {
 describe('RegistryService.verify', () => {
   it('returns found + status + name for a known builder', async () => {
     const { service } = build([
-      { id: 'b1', regNumber: 'BCC/2021/0412', name: 'Acme', category: 'Category A', status: 'VALID', expiresAt: new Date() },
+      {
+        id: 'b1',
+        regNumber: 'BCC/2021/0412',
+        name: 'Acme',
+        category: 'Category A',
+        status: 'VALID',
+        expiresAt: new Date(),
+      },
     ]);
     const result = await service.verify('BCC/2021/0412');
     expect(result.found).toBe(true);
