@@ -86,15 +86,27 @@ A `FAIL` returns the stage to remediation; only `INSPECTED_PASS` unlocks the nex
 
 ## 5. Security posture (also a pitch asset)
 
-- [ ] All input validated at the boundary (DTO + Zod), never trust client data
-- [ ] RBAC on every endpoint via guards; least privilege per role
-- [ ] Append-only **audit log** for every money/state transition
-- [ ] Payments orchestrated **server-side only**; client never holds Paynow keys
-- [ ] Secrets via env only — `.env` is git-ignored; `.env.example` is committed
-- [ ] argon2id hashing; JWT access + httpOnly refresh cookie; rotation on refresh
-- [ ] helmet, HSTS, CORS allowlist, per-route rate limiting
+Implemented:
+- [x] All input validated at the boundary via `class-validator` DTOs (bounded lengths, GPS ranges, phone format); `forbidNonWhitelisted` global pipe
+- [x] RBAC on every endpoint via global `JwtAuthGuard` + `RolesGuard`; least privilege per role
+- [x] **Data isolation** — APPLICANTs see/act on only their own permits (ownership enforced on read, pay, book, re-request)
+- [x] Append-only **audit log** for every money/state transition
+- [x] **Atomic** gate transitions (inspection + stage status commit together)
+- [x] Payments orchestrated **server-side only**; the sim-only `/confirm` accelerator is blocked for live Paynow
+- [x] Secrets via env only — `.env` git-ignored; **fail-fast env validation** refuses weak/default JWT secrets in production
+- [x] argon2id hashing; JWT access + httpOnly refresh cookie; rotation on refresh
+- [x] helmet, CORS allowlist, global + tight per-route rate limiting on auth; bounded (2 MB) request body
+- [x] App-wide React ErrorBoundary; access token kept in memory only (never localStorage)
+
+Production follow-ups:
 - [ ] PII (owner/builder details) encryptable at rest; data-residency / self-host option
 - [ ] Cyber & Data Protection Act (POTRAZ) alignment: DPO, data-sharing clause, local hosting
+- [ ] Public result-URL for Paynow callbacks; HSTS at the edge/proxy
+
+### Paynow modes
+No credentials → **simulation** (auto-confirm + demo accelerator). Set `PAYNOW_INTEGRATION_ID` +
+`PAYNOW_INTEGRATION_KEY` in `apps/api/.env` → **live** (real EcoCash/OneMoney prompts; card redirect;
+outbound status polling settles transactions; `/confirm` accelerator disabled).
 
 ## 6. Repository structure (target)
 

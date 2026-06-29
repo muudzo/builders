@@ -18,7 +18,8 @@ digital record. The council/ministry sees it all live.
 
 ## Auth (already built — do not modify)
 
-- `POST /api/auth/login { email, password }` → `{ accessToken, user }` and sets an httpOnly refresh cookie.
+- `POST /api/auth/register { name, email, password, phone? }` → creates an APPLICANT, returns `{ accessToken, user }`, sets refresh cookie. (Rate-limited.)
+- `POST /api/auth/login { email, password }` → `{ accessToken, user }` and sets an httpOnly refresh cookie. (Rate-limited.)
 - `POST /api/auth/refresh` → `{ accessToken, user }` (reads cookie).
 - `POST /api/auth/logout` → `{ ok: true }`.
 - `GET /api/auth/me` → `AuthUser`.

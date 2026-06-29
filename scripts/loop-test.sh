@@ -31,13 +31,15 @@ sys.exit("no AWAITING_PAYMENT stage found — reseed with: npm run db:reset")
 REF=$(echo "$READ" | cut -d' ' -f1); STAGE=$(echo "$READ" | cut -d' ' -f2); KEY=$(echo "$READ" | cut -d' ' -f3)
 echo "Permit $REF — paying stage $KEY ($STAGE)"
 
-# 1. Initiate + confirm payment (simulated Paynow).
-PAY=$(curl -fsS -X POST "$API/payments/initiate" -H "Authorization: Bearer $OWNER" \
+# 1. Initiate + confirm payment (simulated Paynow). Acts as COUNCIL, which may pay on behalf of
+#    any permit (an APPLICANT is scoped to their own permits by data-isolation).
+#    NOTE: requires the API in SIMULATION mode — the /confirm accelerator is blocked for live Paynow.
+PAY=$(curl -fsS -X POST "$API/payments/initiate" -H "Authorization: Bearer $COUNCIL" \
   -H 'Content-Type: application/json' -d "{\"stageId\":\"$STAGE\",\"method\":\"ECOCASH\",\"payerPhone\":\"+263771234567\"}")
 PID=$(printf '%s' "$PAY" | j "d['paymentId']")
 [ -n "$PID" ] && ok "payment initiated ($PID), status $(printf '%s' "$PAY" | j "d['status']")"
 
-curl -fsS -X POST "$API/payments/$PID/confirm" -H "Authorization: Bearer $OWNER" >/dev/null
+curl -fsS -X POST "$API/payments/$PID/confirm" -H "Authorization: Bearer $COUNCIL" >/dev/null
 ok "payment confirmed (PAID)"
 
 # 2. Stage should now be PAID_AWAITING_INSPECTION and appear in the inspector queue.

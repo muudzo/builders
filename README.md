@@ -67,6 +67,19 @@ handles cash.
 
 Foundation → DPC/Slab → Drainage → Superstructure → Final (Certificate of Occupation).
 
+## Payments (Paynow)
+
+- **Simulation (default):** with no credentials, payments auto-confirm and the pay modal shows a
+  "Simulate confirmation (demo)" shortcut — **no real money moves**. Best for demos.
+- **Live:** set `PAYNOW_INTEGRATION_ID` + `PAYNOW_INTEGRATION_KEY` in `apps/api/.env`. Mobile money
+  fires a real EcoCash/OneMoney prompt; card redirects to Paynow; the backend polls Paynow to settle.
+  The demo accelerator is disabled in live mode. To return to simulation, comment those two lines out.
+
+## Accounts
+
+Sign in with a seeded account, use a one-tap quick-login, or **create a new account** (self-service
+sign-up creates an Applicant; council/inspector/ministry are council-provisioned).
+
 ## Scripts
 
 | Command | Does |
