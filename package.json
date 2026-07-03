@@ -20,7 +20,7 @@
     "db:setup": "npm run db:generate && npm run db:migrate && npm run db:seed"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.0.3"
   },
   "engines": {
     "node": ">=20"
