@@ -20,6 +20,7 @@ interface FakePayment {
   pollUrl: string | null;
   paidAt: Date | null;
   createdAt: Date;
+  permit: { ownerUserId: string | null };
 }
 
 function makePayment(overrides: Partial<FakePayment> = {}): FakePayment {
@@ -38,6 +39,7 @@ function makePayment(overrides: Partial<FakePayment> = {}): FakePayment {
     pollUrl: null,
     paidAt: null,
     createdAt: new Date(),
+    permit: { ownerUserId: 'owner_1' },
     ...overrides,
   };
 }
@@ -115,9 +117,19 @@ describe('PaymentsService.getStatus (live polling)', () => {
     const { service, paynow } = build(
       makePayment({ simulated: true, status: 'PENDING', pollUrl: '/x' }),
     );
-    const result = await service.getStatus('pay_1');
+    const result = await service.getStatus('pay_1', 'owner_1', 'APPLICANT');
     expect(paynow.pollStatus).not.toHaveBeenCalled();
     expect(result.status).toBe('PENDING');
+  });
+
+  it('hides a payment from an APPLICANT who does not own the permit', async () => {
+    const { service, paynow } = build(
+      makePayment({ permit: { ownerUserId: 'owner_1' } }),
+    );
+    await expect(
+      service.getStatus('pay_1', 'intruder_9', 'APPLICANT'),
+    ).rejects.toThrow(NotFoundException);
+    expect(paynow.pollStatus).not.toHaveBeenCalled();
   });
 
   it('polls Paynow for a LIVE pending payment and settles it when paid', async () => {
@@ -129,7 +141,7 @@ describe('PaymentsService.getStatus (live polling)', () => {
       }),
     );
     paynow.pollStatus.mockResolvedValueOnce({ paid: true, status: 'paid' });
-    const result = await service.getStatus('pay_1');
+    const result = await service.getStatus('pay_1', 'owner_1', 'APPLICANT');
     expect(paynow.pollStatus).toHaveBeenCalledWith('https://paynow/poll');
     expect(result.status).toBe('PAID');
     expect(stageGate.markPaidAwaitingInspection).toHaveBeenCalled();

@@ -88,11 +88,22 @@ export class PaymentsService {
     };
   }
 
-  async getStatus(paymentId: string): Promise<PaymentStatusDto> {
+  async getStatus(
+    paymentId: string,
+    actorId: string,
+    actorRole: Role,
+  ): Promise<PaymentStatusDto> {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
+      include: { permit: { select: { ownerUserId: true } } },
     });
     if (!payment) throw new NotFoundException(`Payment ${paymentId} not found`);
+
+    // Data isolation: an APPLICANT may only read payments on permits they own. Return 404
+    // (not 403) so a non-owner cannot even confirm the payment exists.
+    if (actorRole === 'APPLICANT' && payment.permit.ownerUserId !== actorId) {
+      throw new NotFoundException(`Payment ${paymentId} not found`);
+    }
 
     // Real Paynow payments: poll Paynow for the authoritative status while still pending.
     // This is what makes the frontend's existing GET-poll settle live transactions (the
@@ -160,8 +171,12 @@ export class PaymentsService {
     }
 
     // Never trust the POSTed status alone — re-poll Paynow for the authoritative result.
+    // Security: ignore the caller-supplied `dto.pollurl` and only ever poll the URL Paynow
+    // handed us at initiate time (stored on the payment). Trusting the POSTed pollurl would
+    // let anyone who guesses a reference make the server issue an outbound GET to an
+    // arbitrary host (blind SSRF), since the callback route is public.
     let status = dto.status.toLowerCase();
-    const pollUrl = dto.pollurl ?? payment.pollUrl ?? undefined;
+    const pollUrl = payment.pollUrl ?? undefined;
     if (!payment.simulated && pollUrl) {
       const polled = await this.paynow.pollStatus(pollUrl);
       status = polled.paid ? 'paid' : polled.status;

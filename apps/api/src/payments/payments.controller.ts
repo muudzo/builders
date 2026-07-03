@@ -31,8 +31,11 @@ export class PaymentsController {
   }
 
   @Get(':id')
-  getStatus(@Param('id') id: string): Promise<PaymentStatusDto> {
-    return this.payments.getStatus(id);
+  getStatus(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PaymentStatusDto> {
+    return this.payments.getStatus(id, user.sub, user.role);
   }
 
   @Roles('APPLICANT', 'COUNCIL')
