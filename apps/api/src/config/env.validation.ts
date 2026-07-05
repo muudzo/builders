@@ -24,7 +24,12 @@ export function validateEnv(
     }
   }
 
-  if (config.NODE_ENV === 'production') {
+  // Fail closed: enforce strong, distinct secrets for anything that is NOT explicitly a local
+  // dev/test run. An unset or mistyped NODE_ENV is treated as production-grade, so a real
+  // deployment can never accidentally boot with weak/default secrets.
+  const nodeEnv = asString(config.NODE_ENV);
+  const isDevLike = nodeEnv === 'development' || nodeEnv === 'test';
+  if (!isDevLike) {
     for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
       const value = asString(config[key]);
       const looksWeak =

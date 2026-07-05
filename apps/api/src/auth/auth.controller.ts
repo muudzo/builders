@@ -77,9 +77,13 @@ export class AuthController {
 
   private setRefreshCookie(res: Response, token: string): void {
     const ttl = Number(this.config.get('JWT_REFRESH_TTL') ?? 604800);
+    // Fail closed: the Secure flag is set unless this is an explicit local dev/test run, so a
+    // deployment with NODE_ENV unset never ships the refresh cookie over plaintext HTTP.
+    const nodeEnv = this.config.get<string>('NODE_ENV');
+    const isDevLike = nodeEnv === 'development' || nodeEnv === 'test';
     res.cookie(REFRESH_COOKIE, token, {
       httpOnly: true,
-      secure: this.config.get('NODE_ENV') === 'production',
+      secure: !isDevLike,
       sameSite: 'lax',
       path: '/api/auth',
       maxAge: ttl * 1000,
