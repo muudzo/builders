@@ -8,12 +8,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
 import { StageGateService } from '../permits/stage-gate.service';
 import type { PaymentStatus, Role } from '../common/domain';
-import { PaynowService } from './paynow.service';
+import { PaynowService, type PaynowPollResult } from './paynow.service';
 import type { InitiatePaymentDto } from './dto/initiate-payment.dto';
 import type { PaynowCallbackDto } from './dto/paynow-callback.dto';
 import type { InitiatePaymentResult, PaymentStatusDto } from './payments.types';
 
 const SIMULATED_AUTO_PAY_DELAY_MS = 5_000;
+/** Allow a 1-cent rounding slack when comparing Paynow's reported amount to the fee. */
+const AMOUNT_TOLERANCE_CENTS = 1;
 
 @Injectable()
 export class PaymentsService {
@@ -112,6 +114,10 @@ export class PaymentsService {
     if (!payment.simulated && payment.status === 'PENDING' && payment.pollUrl) {
       const result = await this.paynow.pollStatus(payment.pollUrl);
       if (result.paid) {
+        if (this.isUnderpaid(payment.amountCents, result)) {
+          const failed = await this.markFailed(payment.id, 'underpaid');
+          return this.toStatusDto(failed);
+        }
         const paid = await this.markPaid(payment.id, null, 'SYSTEM');
         return this.toStatusDto(paid);
       }
@@ -176,19 +182,40 @@ export class PaymentsService {
     // let anyone who guesses a reference make the server issue an outbound GET to an
     // arbitrary host (blind SSRF), since the callback route is public.
     let status = dto.status.toLowerCase();
+    let polled: PaynowPollResult | null = null;
     const pollUrl = payment.pollUrl ?? undefined;
     if (!payment.simulated && pollUrl) {
-      const polled = await this.paynow.pollStatus(pollUrl);
+      polled = await this.paynow.pollStatus(pollUrl);
       status = polled.paid ? 'paid' : polled.status;
     }
 
     if (status === 'paid') {
+      if (polled && this.isUnderpaid(payment.amountCents, polled)) {
+        await this.markFailed(payment.id, 'underpaid');
+        return { ok: true };
+      }
       await this.markPaid(payment.id, null, 'SYSTEM');
     } else if (status === 'cancelled' || status === 'failed') {
       await this.markFailed(payment.id, status);
     }
 
     return { ok: true };
+  }
+
+  /**
+   * A statutory fee must be paid in full. Paynow can report a 'paid' transaction for less than
+   * the requested amount (partial/adjusted payment), so we refuse to settle a confirmed-short
+   * one. A missing amount (undefined) is trusted — we only block a *known* shortfall so we never
+   * reject a legitimate settlement just because the status carried no amount field.
+   */
+  private isUnderpaid(
+    expectedCents: number,
+    polled: PaynowPollResult,
+  ): boolean {
+    return (
+      typeof polled.amountCents === 'number' &&
+      polled.amountCents < expectedCents - AMOUNT_TOLERANCE_CENTS
+    );
   }
 
   private async markFailed(

@@ -146,4 +146,24 @@ describe('PaymentsService.getStatus (live polling)', () => {
     expect(result.status).toBe('PAID');
     expect(stageGate.markPaidAwaitingInspection).toHaveBeenCalled();
   });
+
+  it('REFUSES to settle a live payment Paynow reports as paid for less than the fee', async () => {
+    const { service, paynow, stageGate } = build(
+      makePayment({
+        simulated: false,
+        status: 'PENDING',
+        amountCents: 5000,
+        pollUrl: 'https://paynow/poll',
+      }),
+    );
+    // Paynow says "paid" but only $10 of the $50 fee arrived.
+    paynow.pollStatus.mockResolvedValueOnce({
+      paid: true,
+      status: 'paid',
+      amountCents: 1000,
+    });
+    const result = await service.getStatus('pay_1', 'owner_1', 'APPLICANT');
+    expect(result.status).toBe('FAILED');
+    expect(stageGate.markPaidAwaitingInspection).not.toHaveBeenCalled();
+  });
 });

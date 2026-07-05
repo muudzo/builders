@@ -8,8 +8,9 @@ COPY apps/api/package.json apps/api/package.json
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 # Same-origin API by default; nginx proxies /api -> api service.
-ARG VITE_API_URL=/api
-ENV VITE_API_URL=$VITE_API_URL
+# Must match the name the client reads (src/lib/api.ts → VITE_API_BASE_URL).
+ARG VITE_API_BASE_URL=/api
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build -w web
 
 FROM nginx:1.27-alpine AS runtime

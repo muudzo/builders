@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Paynow } from 'paynow';
 import type { PaymentMethod } from '../common/domain';
@@ -25,6 +29,8 @@ export interface PaynowPollResult {
   paid: boolean;
   /** Lowercased Paynow status, e.g. 'paid' | 'awaiting delivery' | 'cancelled' | 'sent'. */
   status: string;
+  /** Amount Paynow reports as paid, in cents. Undefined when the status carries no amount. */
+  amountCents?: number;
 }
 
 const PAYNOW_METHOD: Record<PaymentMethod, string> = {
@@ -70,10 +76,16 @@ export class PaynowService {
   }
 
   async initiate(input: PaynowInitiateInput): Promise<PaynowInitiateResult> {
+    // No credentials configured → genuine simulation mode (the zero-infra demo).
     if (!this.client) {
       return this.simulateInitiate(input);
     }
 
+    // LIVE mode: a failure here must NEVER downgrade to a simulated payment. A simulated
+    // payment auto-confirms after a few seconds and unlocks the stage, so silently falling
+    // back on a Paynow outage (or a rejected request) would hand out free building approvals.
+    // Fail closed instead — surface the error so the caller creates no PENDING/auto-pay record.
+    let response: Awaited<ReturnType<Paynow['send']>>;
     try {
       const payment = this.client.createPayment(
         input.reference,
@@ -88,38 +100,43 @@ export class PaynowService {
         (input.method === 'ECOCASH' || input.method === 'ONEMONEY') &&
         Boolean(input.payerPhone);
 
-      const response = isMobileMoney
+      response = isMobileMoney
         ? await this.client.sendMobile(
             payment,
             input.payerPhone as string,
             PAYNOW_METHOD[input.method],
           )
         : await this.client.send(payment);
-
-      if (!response.success) {
-        this.logger.warn(
-          `Paynow initiate failed for ${input.reference}: ${response.error ?? 'unknown error'}`,
-        );
-        return this.simulateInitiate(input);
-      }
-
-      return {
-        simulated: false,
-        pollUrl: response.pollUrl ?? '',
-        redirectUrl: response.redirectUrl,
-        instructions:
-          response.instructions ??
-          (response.redirectUrl
-            ? 'Complete your payment on the Paynow page.'
-            : 'Approve the prompt on your phone to complete payment.'),
-      };
     } catch (err) {
       this.logger.error(
-        'Paynow SDK call threw; falling back to simulation',
+        `Paynow SDK threw initiating ${input.reference}`,
         err as Error,
       );
-      return this.simulateInitiate(input);
+      throw new ServiceUnavailableException(
+        'Could not reach Paynow to start the payment. Please try again in a moment.',
+      );
     }
+
+    if (!response.success) {
+      this.logger.warn(
+        `Paynow declined to initiate ${input.reference}: ${response.error ?? 'unknown error'}`,
+      );
+      throw new ServiceUnavailableException(
+        response.error ??
+          'Paynow could not start this payment. Check the payment details and try again.',
+      );
+    }
+
+    return {
+      simulated: false,
+      pollUrl: response.pollUrl ?? '',
+      redirectUrl: response.redirectUrl,
+      instructions:
+        response.instructions ??
+        (response.redirectUrl
+          ? 'Complete your payment on the Paynow page.'
+          : 'Approve the prompt on your phone to complete payment.'),
+    };
   }
 
   /** Poll Paynow for the authoritative status of a transaction. Safe in simulation mode. */
@@ -133,6 +150,10 @@ export class PaynowService {
       return {
         paid,
         status: (status.status ?? (paid ? 'paid' : 'unknown')).toLowerCase(),
+        amountCents:
+          typeof status.amount === 'number'
+            ? Math.round(status.amount * 100)
+            : undefined,
       };
     } catch (err) {
       this.logger.error(
