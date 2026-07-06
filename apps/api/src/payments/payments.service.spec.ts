@@ -48,6 +48,7 @@ function build(initial: FakePayment) {
   let payment = initial;
   const prisma = {
     payment: {
+      findMany: jest.fn(async () => [payment]),
       findUnique: jest.fn(async () => payment),
       update: jest.fn(async ({ data }: { data: Partial<FakePayment> }) => {
         payment = { ...payment, ...data };
@@ -174,6 +175,39 @@ describe('PaymentsService.getStatus (live polling)', () => {
     expect(paynow.pollStatus).toHaveBeenCalledWith('https://paynow/poll');
     expect(result.status).toBe('PAID');
     expect(stageGate.markPaidAwaitingInspection).toHaveBeenCalled();
+  });
+
+  it('reconciliation sweep settles a live PENDING payment Paynow reports as paid', async () => {
+    const { service, paynow, stageGate } = build(
+      makePayment({
+        simulated: false,
+        status: 'PENDING',
+        amountCents: 5000,
+        pollUrl: 'https://paynow/poll',
+      }),
+    );
+    paynow.pollStatus.mockResolvedValueOnce({
+      paid: true,
+      status: 'paid',
+      amountCents: 5000,
+    });
+    const result = await service.reconcilePendingLivePayments();
+    expect(result).toEqual({ settled: 1, failed: 0, expired: 0 });
+    expect(stageGate.markPaidAwaitingInspection).toHaveBeenCalled();
+  });
+
+  it('reconciliation sweep expires a live PENDING payment older than 24h', async () => {
+    const { service, paynow } = build(
+      makePayment({
+        simulated: false,
+        status: 'PENDING',
+        pollUrl: 'https://paynow/poll',
+        createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      }),
+    );
+    const result = await service.reconcilePendingLivePayments();
+    expect(result).toEqual({ settled: 0, failed: 0, expired: 1 });
+    expect(paynow.pollStatus).not.toHaveBeenCalled();
   });
 
   it('REFUSES to settle a live payment Paynow reports as paid for less than the fee', async () => {

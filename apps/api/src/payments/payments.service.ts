@@ -16,6 +16,8 @@ import type { InitiatePaymentResult, PaymentStatusDto } from './payments.types';
 const SIMULATED_AUTO_PAY_DELAY_MS = 5_000;
 /** Allow a 1-cent rounding slack when comparing Paynow's reported amount to the fee. */
 const AMOUNT_TOLERANCE_CENTS = 1;
+/** A live payment left PENDING longer than this is abandoned; expire it so it can be re-tried. */
+const PENDING_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class PaymentsService {
@@ -168,6 +170,51 @@ export class PaymentsService {
     return this.toStatusDto(paid);
   }
 
+  /**
+   * Sweep every live PENDING payment and settle it from Paynow's authoritative status, so
+   * settlement never depends on the applicant keeping a browser tab open. Called by the
+   * reconciliation cron. Payments idle past PENDING_EXPIRY_MS are expired (→ CANCELLED) so the
+   * applicant can re-initiate. Idempotent and race-safe via markPaid's guarded transition.
+   */
+  async reconcilePendingLivePayments(): Promise<{
+    settled: number;
+    failed: number;
+    expired: number;
+  }> {
+    const pending = await this.prisma.payment.findMany({
+      where: { status: 'PENDING', simulated: false },
+    });
+
+    let settled = 0;
+    let failed = 0;
+    let expired = 0;
+
+    for (const payment of pending) {
+      if (Date.now() - payment.createdAt.getTime() > PENDING_EXPIRY_MS) {
+        await this.markFailed(payment.id, 'expired');
+        expired += 1;
+        continue;
+      }
+      if (!payment.pollUrl) continue;
+
+      const polled = await this.paynow.pollStatus(payment.pollUrl);
+      if (polled.paid) {
+        if (this.isUnderpaid(payment.amountCents, polled)) {
+          await this.markFailed(payment.id, 'underpaid');
+          failed += 1;
+        } else {
+          await this.markPaid(payment.id, null, 'SYSTEM');
+          settled += 1;
+        }
+      } else if (polled.status === 'cancelled' || polled.status === 'failed') {
+        await this.markFailed(payment.id, polled.status);
+        failed += 1;
+      }
+    }
+
+    return { settled, failed, expired };
+  }
+
   /** Reconcile a real Paynow result-URL callback. No-op-safe in simulation mode (route is @Public). */
   async handlePaynowCallback(dto: PaynowCallbackDto): Promise<{ ok: true }> {
     const payment = await this.prisma.payment.findUnique({
@@ -238,7 +285,12 @@ export class PaymentsService {
   }> {
     const payment = await this.prisma.payment.update({
       where: { id: paymentId },
-      data: { status: reason === 'cancelled' ? 'CANCELLED' : 'FAILED' },
+      data: {
+        status:
+          reason === 'cancelled' || reason === 'expired'
+            ? 'CANCELLED'
+            : 'FAILED',
+      },
     });
     await this.audit.record({
       actorId: null,
