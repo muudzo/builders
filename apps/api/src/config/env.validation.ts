@@ -48,6 +48,27 @@ export function validateEnv(
         '[config] JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ.',
       );
     }
+
+    // Explicit payment mode: outside dev, refuse to boot half-configured or credential-less
+    // Paynow. Either both credentials are set (live) or simulation is explicitly opted into,
+    // so no deployment silently runs auto-confirming simulated money.
+    const hasId = asString(config.PAYNOW_INTEGRATION_ID).trim() !== '';
+    const hasKey = asString(config.PAYNOW_INTEGRATION_KEY).trim() !== '';
+    if (hasId !== hasKey) {
+      throw new Error(
+        '[config] Paynow is half-configured. Set BOTH PAYNOW_INTEGRATION_ID and PAYNOW_INTEGRATION_KEY, or neither.',
+      );
+    }
+    const live = hasId && hasKey;
+    if (!live && asString(config.ALLOW_SIM_PAYMENTS) !== 'true') {
+      throw new Error(
+        '[config] No Paynow credentials outside dev. Set PAYNOW_INTEGRATION_ID + PAYNOW_INTEGRATION_KEY for live payments, or ALLOW_SIM_PAYMENTS=true to explicitly run simulated payments.',
+      );
+    }
+    const resultUrl = asString(config.PAYNOW_RESULT_URL);
+    if (live && resultUrl !== '' && !resultUrl.startsWith('https://')) {
+      throw new Error('[config] PAYNOW_RESULT_URL must be an https:// URL.');
+    }
   }
 
   return config;

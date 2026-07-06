@@ -53,13 +53,31 @@ function build(initial: FakePayment) {
         payment = { ...payment, ...data };
         return payment;
       }),
+      updateMany: jest.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { status: string };
+          data: Partial<FakePayment>;
+        }) => {
+          if (payment.status === where.status) {
+            payment = { ...payment, ...data };
+            return { count: 1 };
+          }
+          return { count: 0 };
+        },
+      ),
     },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const stageGate = {
     markPaidAwaitingInspection: jest.fn().mockResolvedValue(undefined),
   };
-  const paynow = { pollStatus: jest.fn() };
+  const paynow = {
+    pollStatus: jest.fn(),
+    isSimulationMode: jest.fn(() => true),
+  };
 
   const service = new PaymentsService(
     prisma as unknown as PrismaService,
@@ -109,6 +127,17 @@ describe('PaymentsService.confirm (simulation-only accelerator)', () => {
     await expect(
       service.confirm('nope', 'owner_1', 'APPLICANT'),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('404s the accelerator entirely when Paynow is in live mode', async () => {
+    const { service, paynow, stageGate } = build(
+      makePayment({ simulated: true, status: 'PENDING' }),
+    );
+    paynow.isSimulationMode.mockReturnValueOnce(false);
+    await expect(
+      service.confirm('pay_1', 'owner_1', 'APPLICANT'),
+    ).rejects.toThrow(NotFoundException);
+    expect(stageGate.markPaidAwaitingInspection).not.toHaveBeenCalled();
   });
 });
 

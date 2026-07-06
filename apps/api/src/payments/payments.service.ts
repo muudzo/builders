@@ -136,6 +136,13 @@ export class PaymentsService {
     actorId: string,
     actorRole: Role,
   ): Promise<PaymentStatusDto> {
+    // The force-confirm accelerator does not exist in a live deployment. When real Paynow
+    // credentials are configured, the route behaves as if it were never registered (404) so it
+    // can never be used to shortcut a real settlement.
+    if (!this.paynow.isSimulationMode()) {
+      throw new NotFoundException('Not found');
+    }
+
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
     });
@@ -273,18 +280,21 @@ export class PaymentsService {
     paidAt: Date | null;
     stageId: string;
   }> {
-    const existing = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-    });
-    if (!existing)
-      throw new NotFoundException(`Payment ${paymentId} not found`);
-    if (existing.status === 'PAID') return existing;
-
     const paidAt = new Date();
-    const payment = await this.prisma.payment.update({
-      where: { id: paymentId },
+    // Race guard: the browser poll, the result-URL callback, and the reconciliation cron can all
+    // try to settle the same payment at once. Only the ONE transition that actually flips
+    // PENDING→PAID advances the stage gate; every concurrent settle sees count===0 and no-ops,
+    // so the gate is never double-advanced and audit records exactly one PAYMENT_PAID.
+    const { count } = await this.prisma.payment.updateMany({
+      where: { id: paymentId, status: 'PENDING' },
       data: { status: 'PAID', paidAt },
     });
+
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (!payment) throw new NotFoundException(`Payment ${paymentId} not found`);
+    if (count === 0) return payment; // already settled (or not PENDING) — do not re-advance
 
     await this.audit.record({
       actorId,
