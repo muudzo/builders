@@ -3,6 +3,12 @@ name: vaka
 # Local production-shaped stack: `docker compose up --build` → web on :8080, api on :3001.
 # Defaults to SQLite (zero infra). For PostgreSQL, uncomment the `postgres` service, switch the
 # Prisma datasource provider to `postgresql`, and point DATABASE_URL at it (see DEVOPS.md).
+#
+# Secrets are REQUIRED (no weak fallbacks). Provide them, e.g.:
+#   JWT_ACCESS_SECRET=$(openssl rand -base64 48) JWT_REFRESH_SECRET=$(openssl rand -base64 48) \
+#     docker compose up --build
+# The stack runs prod-shaped with simulated payments (ALLOW_SIM_PAYMENTS=true) and does NOT seed.
+# For a seeded demo with the well-known accounts, add: NODE_ENV=development SEED=true
 
 services:
   api:
@@ -10,15 +16,18 @@ services:
       context: .
       dockerfile: docker/api.Dockerfile
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: "3001"
       DATABASE_URL: "file:/data/vaka.db"
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set a strong JWT_ACCESS_SECRET, e.g. openssl rand -base64 48}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set a strong JWT_REFRESH_SECRET, e.g. openssl rand -base64 48}
       JWT_ACCESS_TTL: "900"
       JWT_REFRESH_TTL: "604800"
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
-      SEED: "true"
+      # No Paynow credentials in the demo → explicitly opt into simulated payments so the
+      # prod-shaped env passes validation. Set real PAYNOW_* to switch to live money.
+      ALLOW_SIM_PAYMENTS: ${ALLOW_SIM_PAYMENTS:-true}
+      SEED: ${SEED:-false}
     volumes:
       - vaka-data:/data
     ports:
@@ -36,7 +45,7 @@ services:
       context: .
       dockerfile: docker/web.Dockerfile
       args:
-        VITE_API_URL: /api
+        VITE_API_BASE_URL: /api
     depends_on:
       api:
         condition: service_healthy
