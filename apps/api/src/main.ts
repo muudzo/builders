@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { json, urlencoded, type Application } from 'express';
 import helmet from 'helmet';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 
 const BODY_LIMIT = '2mb';
@@ -11,7 +12,11 @@ const BODY_LIMIT = '2mb';
 async function bootstrap(): Promise<void> {
   // Disable Nest's default body parsers so we can set an explicit, bounded limit (photo
   // evidence arrives as a data-URL and exceeds Express's 100kb default).
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
+    bufferLogs: true,
+  });
+  app.useLogger(app.get(PinoLogger));
   const config = app.get(ConfigService);
 
   // Behind the nginx/edge reverse proxy: trust the first hop so per-IP rate limiting and
