@@ -27,19 +27,40 @@ model Council {
 
 /// Platform user. role ∈ APPLICANT | INSPECTOR | COUNCIL | MINISTRY (see domain.ts).
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  phone        String?
-  role         String
-  councilId    String?
-  inspectorId  String?  @unique
-  createdAt    DateTime @default(now())
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  passwordHash        String
+  name                String
+  phone               String?
+  role                String
+  councilId           String?
+  inspectorId         String?   @unique
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime  @default(now())
 
-  council      Council?   @relation(fields: [councilId], references: [id])
-  inspector    Inspector? @relation(fields: [inspectorId], references: [id])
-  ownedPermits Permit[]   @relation("OwnerPermits")
+  council       Council?       @relation(fields: [councilId], references: [id])
+  inspector     Inspector?     @relation(fields: [inspectorId], references: [id])
+  ownedPermits  Permit[]       @relation("OwnerPermits")
+  refreshTokens RefreshToken[]
+}
+
+/// One issued refresh token. Rotation: each /auth/refresh revokes the presented token and
+/// issues a fresh one (linked via replacedById). Presenting an already-revoked token is treated
+/// as theft/replay and revokes the whole family. Only the token HASH is stored, never the token.
+model RefreshToken {
+  id           String    @id @default(cuid())
+  jti          String    @unique
+  userId       String
+  tokenHash    String
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// Building inspector with a home base (for nearest-job routing).
